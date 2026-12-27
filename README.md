@@ -44,7 +44,7 @@ VClip 在保留原版浏览器全部功能的基础上，新增了视频直链�
 ## 安装
 
 从 [Releases](https://github.com/yongeoutwall/vclip-browser/releases) 下载 APK
-（arm64 手机，Android 5.0+）安装即可。
+（Android 5.0+，通用 APK，不含原生库）安装即可。
 
 首次使用：打开任意视频页面 → 开始播放 → 点右下角 `⋮` 菜单 →
 **复制视频链接** → 粘贴到下载工具或播放器。
