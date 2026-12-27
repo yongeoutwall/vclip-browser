@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>VClip 测试：blob 播放器</title>
+<style>body{font-family:sans-serif;margin:16px}</style>
+</head>
+<body>
+<h1>模拟 hls.js 的 blob 播放器</h1>
+<p>页面通过 fetch 请求 <code>sample.m3u8</code>，再把 &lt;video&gt; 的 src 设成 <code>blob:</code> 地址。</p>
+<video id="video" controls playsinline muted width="100%"></video>
+<p id="log"></p>
+<script>
+  var video = document.getElementById('video');
+  var log = document.getElementById('log');
+  // 相当于 hls.js / dash.js 先请求清单……
+  fetch('sample.m3u8')
+    .then(function (r) { return r.text(); })
+    .then(function (t) { log.textContent = 'manifest fetched: ' + t.length + ' bytes'; })
+    .catch(function (e) { log.textContent = 'fetch failed: ' + e; });
+  // ……再通过 MSE 播放，video.currentSrc 就会是 blob: 地址
+  video.src = URL.createObjectURL(new Blob([], { type: 'video/mp4' }));
+</script>
+</body>
+</html>
