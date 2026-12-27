@@ -1,7 +1,7 @@
 [versions]
 # App versions, references using periods like: slions.version.code
-slions-version-code = "267"
-slions-version-name = "2.1.3-vclip.1"
+slions-version-code = "268"
+slions-version-name = "2.1.3-vclip.2"
 
 # Android SDK
 compileSdk = "36"

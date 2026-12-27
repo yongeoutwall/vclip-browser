@@ -943,7 +943,9 @@ abstract class WebBrowserActivity : ThemedBrowserActivity(),
      * Copies the current video's real link to the clipboard. URLs are gathered from the
      * page DOM (via [VideoLinkCollector.PROBE_JS]) and from the media requests the tab's
      * WebViewClient has seen, which is what makes this work for blob:/MSE players too.
-     * With several candidates the user picks one instead of copying the page URL.
+     * Only the highest-confidence tier is used: a player-config manifest or the main
+     * <video> source is copied directly, other tiers (manifests, then media files) are
+     * offered only when nothing better exists. With several candidates the user picks one.
      */
     private fun copyVideoLink() {
         val tab = tabsManager.currentTab
@@ -952,10 +954,11 @@ abstract class WebBrowserActivity : ThemedBrowserActivity(),
             snackbar(R.string.message_no_video_link)
             return
         }
-        val networkUrls = tab.webPageClient.getMediaRequests()
+        val networkManifests = tab.webPageClient.getManifestRequests()
+        val networkMedia = tab.webPageClient.getMediaRequests()
         webView.evaluateJavascript(VideoLinkCollector.PROBE_JS) { result ->
-            val pageUrls = VideoLinkCollector.parseJsResult(result)
-            val candidates = VideoLinkCollector.merge(pageUrls, networkUrls)
+            val probe = VideoLinkCollector.parseJsResult(result)
+            val candidates = VideoLinkCollector.bestCandidates(probe, networkManifests, networkMedia)
             when (candidates.size) {
                 0 -> snackbar(R.string.message_no_video_link)
                 1 -> copyVideoLinkToClipboard(candidates[0].url)

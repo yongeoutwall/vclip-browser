@@ -21,19 +21,23 @@ VClip 在保留原版浏览器全部功能的基础上，新增了视频直链�
 
 ### 复制视频链接（本仓库的新增功能）
 
-- 页面菜单里的 **「复制视频链接」** 会按下面的来源收集候选地址：
-  1. 页面 DOM：所有 `<video>` 的 `currentSrc` / `src`、`<source>`、常见 `data-*` 属性，
-     同源 `<iframe>` 内的视频也会被递归扫描；
-  2. `performance.getEntriesByType('resource')` 里出现过的媒体资源（hls.js / dash.js 使用 XHR 或 fetch 加载的清单也在其中）；
-  3. 页面 HTML 源码中出现的 `http(s)` 媒体地址；
-  4. WebView 网络层：`shouldInterceptRequest` 记录的 `.m3u8` / `.mpd` / `.mp4` /
-     `.webm` / `.mkv` / `.m4v` / `.flv` 等请求。
+- 浏览器菜单里的 **「复制视频链接」** 按可信度分层收集视频地址，只用最高一层的非空结果：
+  1. **站点播放器配置里的清单**：内联脚本 / 页面里的 `var hlsUrl = '…'`、`m3u8_url`、
+     `playlist_url`、`manifest_url` 等变量指向的 `.m3u8` / `.mpd`；
+  2. **正在播放的主 `<video>` 自身地址**：`currentSrc` / `src` / `<source>` / 该元素的 `data-*`
+     （按是否在播放、有无 controls、尺寸挑出主视频，同源 iframe 递归并忽略隐藏的广告/预览视频）；
+  3. **清单**：WebView 网络层（`shouldInterceptRequest`）和页面资源
+     （`performance.getEntriesByType('resource')`、HTML/脚本正则）里的 `.m3u8` / `.mpd`；
+  4. **其他媒体文件**：网络层和页面资源里的 `.mp4` / `.webm` / `.mkv` / …。
+- 最高层只有 1 个候选时**直接复制**，不弹选择框；这一层有多个（例如同一视频的 master 与
+    子清单）时才弹出选择框，并标注来源（页面 / 网络请求）。
 - 对 `blob:` / `data:` 地址不会原样复制（它们离开当前页面就失效）；
   使用 MSE 的播放器会通过第 2、4 条找到真正的清单地址。
-- 只有一个候选时直接写入剪贴板并提示；有多个候选时弹出选择框，
-  每一行标明来源（页面 / 网络请求）。
 - 找不到可用地址时提示「未发现视频链接，请先播放视频」，**不会**用网页 URL 冒充。
-- `.ts` / `.m4s` 分片不会出现在候选里，避免复制到几秒钟的小分片。
+- 自动过滤噪音：`.ts` / `.m4s` 分片、`videos_screenshots` / `screenshot` / `vidthumb`
+  缩略图视频、`*.bkcdn.net/library/...` 相关推荐预览视频等都不会进入候选。
+- 以 jable.tv 这类站点为例：`var hlsUrl` 指向的 m3u8 位于第 1 层，页面里大量相关推荐预览
+  mp4 和广告视频不会干扰，点「复制视频链接」即可直接复制真正的清单地址。
 - 新增菜单项支持 Fulguris 原有的「菜单自定义」，可移动到主菜单或页面菜单。
 
 ### 继承自 Fulguris 的能力
@@ -122,9 +126,9 @@ keyPassword=...
 
 | 文件 | 内容 |
 |---|---|
-| `app/src/main/java/fulguris/browser/VideoLinkCollector.kt` | 新增。视频地址识别、JS 探测脚本 `PROBE_JS`、`evaluateJavascript` 返回值解析、页面/网络候选合并 |
-| `app/src/main/java/fulguris/view/WebPageClient.kt` | 在 `shouldInterceptRequest` 中记录媒体请求，页面切换时清理 |
-| `app/src/main/java/fulguris/activity/WebBrowserActivity.kt` | `action_copy_video_link` 动作：注入 JS → 合并候选 → 直接复制或弹选择框 |
+| `app/src/main/java/fulguris/browser/VideoLinkCollector.kt` | 新增。视频地址识别与噪音过滤、JS 探测脚本 `PROBE_JS`、`evaluateJavascript` 返回值解析、分层候选与 `bestCandidates` |
+| `app/src/main/java/fulguris/view/WebPageClient.kt` | 在 `shouldInterceptRequest` 中分别记录清单与媒体文件请求，页面切换时清理 |
+| `app/src/main/java/fulguris/activity/WebBrowserActivity.kt` | `action_copy_video_link` 动作：注入 JS → 取最高优先级候选 → 唯一则直接复制，否则弹选择框 |
 | `app/src/main/java/fulguris/browser/MenuItemId.kt`、`MenuItems.kt`、`MenuPopupWindow.kt` | 新菜单项「复制视频链接」（默认在主菜单） |
 | `app/src/main/res/layout/menu_custom.xml`、`res/values*/strings.xml`、`res/values/ids.xml` | 菜单布局、中英文/繁体中文文案、动作 ID |
 | `app/src/test/java/fulguris/browser/VideoLinkCollectorTest.kt` | 新增单元测试 |

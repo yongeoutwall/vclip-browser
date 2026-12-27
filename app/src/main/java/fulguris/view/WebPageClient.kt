@@ -134,24 +134,36 @@ class WebPageClient(
 
     private val pageRequests = mutableListOf<PageRequest>()
 
-    // Media files and streaming manifests requested by this page, most recent first.
+    // Streaming manifests and media files requested by this page, most recent first.
     // Used by the "Copy video link" action, including for players using blob: URLs.
+    private val manifestRequests = ArrayDeque<String>()
     private val mediaRequests = ArrayDeque<String>()
+
+    fun getManifestRequests(): List<String> = synchronized(manifestRequests) { manifestRequests.toList() }
 
     fun getMediaRequests(): List<String> = synchronized(mediaRequests) { mediaRequests.toList() }
 
-    private fun recordMediaRequest(url: String) {
-        if (!VideoLinkCollector.isVideoUrl(url)) return
-        synchronized(mediaRequests) {
-            mediaRequests.remove(url)
-            mediaRequests.addFirst(url)
-            while (mediaRequests.size > 50) {
-                mediaRequests.removeLast()
+    private fun rememberRequest(list: ArrayDeque<String>, url: String) {
+        synchronized(list) {
+            list.remove(url)
+            list.addFirst(url)
+            while (list.size > 30) {
+                list.removeLast()
             }
         }
     }
 
+    private fun recordMediaRequest(url: String) {
+        // Hover-preview clips and thumbnails are not the video being watched.
+        if (VideoLinkCollector.isPreviewUrl(url)) return
+        when {
+            VideoLinkCollector.isManifestUrl(url) -> rememberRequest(manifestRequests, url)
+            VideoLinkCollector.isVideoUrl(url) -> rememberRequest(mediaRequests, url)
+        }
+    }
+
     private fun clearMediaRequests() {
+        synchronized(manifestRequests) { manifestRequests.clear() }
         synchronized(mediaRequests) { mediaRequests.clear() }
     }
 
